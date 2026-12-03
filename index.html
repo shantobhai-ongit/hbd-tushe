@@ -1,134 +1,251 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#000000">
 <title>Happy Birthday Tushe</title>
+
 <style>
-  *{box-sizing:border-box}
-  html,body{margin:0;min-height:100%;background:#000;color:#fff}
-  body{font-family:Georgia,serif}
-  main{
-    min-height:100svh;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;
-    padding:22px 12px 28px;background:#000;
-  }
-  .portrait{
-    width:min(96vw,560px);padding:5px;
-    border:1px solid #303030;background:#050505;
-    box-shadow:0 0 35px #ffffff12;
-  }
-  canvas{display:block;width:100%;height:auto;background:#000;touch-action:pan-y}
-  h1{
-    margin:20px 0 0;text-align:center;color:#fff;
-    font-size:clamp(27px,7vw,43px);font-weight:400;
-    letter-spacing:-.035em;line-height:1.15;
-  }
-  @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #000;
+  color: #fff;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  padding: 15px 8px 25px;
+}
+
+.container {
+  width: 100%;
+  max-width: 560px;
+  background: #000;
+  border: 1px solid #292929;
+  padding: 3px;
+  box-shadow: 0 0 30px #ffffff12;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+}
+
+h1 {
+  margin-top: 20px;
+  text-align: center;
+  font-family: Georgia, serif;
+  font-size: clamp(27px, 7vw, 43px);
+  font-weight: 400;
+  color: white;
+  letter-spacing: -1px;
+}
 </style>
 </head>
+
 <body>
-<main>
-  <div class="portrait">
-    <canvas id="art" aria-label="Full photograph rendered as black and white binary digits"></canvas>
-  </div>
-  <h1>Happy Birthday Tushe ♥</h1>
-</main>
+
+<div class="container">
+  <canvas id="portrait"></canvas>
+</div>
+
+<h1>Happy Birthday Tushe ♥</h1>
+
 <script>
-(() => {
-  const canvas = document.getElementById('art');
-  const ctx = canvas.getContext('2d', {alpha:false});
-  const photo = new Image();
-  photo.src = './IMG_5365.jpeg';
+const canvas = document.getElementById("portrait");
+const ctx = canvas.getContext("2d", {
+  alpha: false
+});
 
-  const pointer = {x:-1000,y:-1000,active:false};
-  let points = [];
-  let cssW=0,cssH=0,cols=0,rows=0,cellW=0,cellH=0,dpr=1,raf=0;
+const img = new Image();
+img.src = "./tushe-cutout.png";
 
-  function build(){
-    const maxWidth = Math.min(550, window.innerWidth - 34);
-    cssW = Math.max(260,maxWidth);
-    cssH = cssW * photo.naturalHeight / photo.naturalWidth;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(cssW*dpr);
-    canvas.height = Math.round(cssH*dpr);
-    canvas.style.width = cssW+'px';
-    canvas.style.height = cssH+'px';
-    ctx.setTransform(dpr,0,0,dpr,0,0);
+let glyphs = [];
+let W, H, cols, rows;
+let cellW, cellH;
+let dpr = 1;
 
-    // Small, tightly packed cells create the dense reference-style portrait.
-    cols = Math.max(90,Math.floor(cssW/3.5));
-    cellW = cssW/cols;
-    cellH = cellW*1.12;
-    rows = Math.ceil(cssH/cellH);
+let mouse = {
+  x: -9999,
+  y: -9999,
+  active: false
+};
 
-    const sample = document.createElement('canvas');
-    sample.width=cols; sample.height=rows;
-    const sctx=sample.getContext('2d',{willReadFrequently:true});
-    sctx.fillStyle='#000';sctx.fillRect(0,0,cols,rows);
+function createPortrait() {
 
-    // Fit the entire photo: sky, sea, waves and Tushe all remain visible.
-    const scale=Math.min(cols/photo.naturalWidth,rows/photo.naturalHeight);
-    const w=photo.naturalWidth*scale, h=photo.naturalHeight*scale;
-    sctx.drawImage(photo,(cols-w)/2,(rows-h)/2,w,h);
-    const data=sctx.getImageData(0,0,cols,rows).data;
+  W = Math.min(550, window.innerWidth - 28);
+  H = W * img.naturalHeight / img.naturalWidth;
 
-    points=[];
-    for(let y=0;y<rows;y++){
-      for(let x=0;x<cols;x++){
-        const i=(y*cols+x)*4;
-        const lum=(.2126*data[i]+.7152*data[i+1]+.0722*data[i+2])/255;
-        // Strong contrast keeps the subject readable while preserving the scenery.
-        const contrast=Math.max(0,Math.min(1,(lum-.10)/.78));
-        const tone=Math.pow(contrast,.82);
-        const bit=((x*13+y*7+Math.floor(lum*19))%5===0)?'0':'1';
-        points.push({x,y,bit,tone});
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+
+  canvas.style.width = W + "px";
+  canvas.style.height = H + "px";
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Dense binary grid
+  cols = Math.max(150, Math.floor(W / 2.35));
+
+  cellW = W / cols;
+  cellH = cellW * 1.08;
+
+  rows = Math.ceil(H / cellH);
+
+  const temp = document.createElement("canvas");
+  temp.width = cols;
+  temp.height = rows;
+
+  const tctx = temp.getContext("2d", {
+    willReadFrequently: true
+  });
+
+  tctx.clearRect(0, 0, cols, rows);
+  tctx.drawImage(img, 0, 0, cols, rows);
+
+  const pixels = tctx.getImageData(
+    0, 0, cols, rows
+  ).data;
+
+  glyphs = [];
+
+  for (let y = 0; y < rows; y++) {
+
+    for (let x = 0; x < cols; x++) {
+
+      const i = (y * cols + x) * 4;
+
+      const alpha = pixels[i + 3] / 255;
+
+      // Keep transparent background black
+      if (alpha < 0.08) continue;
+
+      const brightness = (
+        0.2126 * pixels[i] +
+        0.7152 * pixels[i + 1] +
+        0.0722 * pixels[i + 2]
+      ) / 255;
+
+      // High contrast for face and clothing details
+      let tone = Math.max(
+        0,
+        Math.min(1, (brightness - 0.035) / 0.82)
+      );
+
+      tone = Math.pow(tone, 0.72) * alpha;
+
+      const bit = (x + y) % 2 === 0 ? "0" : "1";
+
+      glyphs.push({
+        x,
+        y,
+        bit,
+        tone
+      });
+    }
+  }
+
+  draw();
+}
+
+function draw() {
+
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.font = `${Math.max(3.1, cellW * 1.04)}px monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  for (const p of glyphs) {
+
+    const x = (p.x + 0.5) * cellW;
+    const y = (p.y + 0.5) * cellH;
+
+    let dx = 0;
+    let dy = 0;
+    let force = 0;
+
+    if (mouse.active) {
+
+      const vx = x - mouse.x;
+      const vy = y - mouse.y;
+
+      const distance = Math.hypot(vx, vy);
+      const radius = 76;
+
+      if (distance < radius) {
+
+        force = 1 - distance / radius;
+
+        const angle = Math.atan2(vy, vx);
+
+        dx = Math.cos(angle) * force * 18;
+        dy = Math.sin(angle) * force * 18;
       }
     }
-    draw();
-  }
 
-  function draw(){
-    ctx.fillStyle='#000';ctx.fillRect(0,0,cssW,cssH);
-    ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font=`${Math.max(3.2,cellW*1.04)}px monospace`;
-    for(const p of points){
-      const baseX=(p.x+.5)*cellW, baseY=(p.y+.5)*cellH;
-      let dx=0,dy=0,boost=0;
-      if(pointer.active){
-        const vx=baseX-pointer.x,vy=baseY-pointer.y;
-        const dist=Math.hypot(vx,vy),radius=78;
-        if(dist<radius){
-          const f=1-dist/radius;
-          const angle=Math.atan2(vy,vx);
-          dx=Math.cos(angle)*f*19;
-          dy=Math.sin(angle)*f*19;
-          boost=f;
-        }
-      }
-      const alpha=Math.min(1,.10+p.tone*.88+boost*.35);
-      ctx.fillStyle=`rgba(255,255,255,${alpha})`;
-      ctx.fillText(p.bit,baseX+dx,baseY+dy);
-    }
-  }
+    const opacity = Math.min(
+      1,
+      0.07 + p.tone * 0.96 + force * 0.25
+    );
 
-  function scheduleDraw(){
-    if(!raf) raf=requestAnimationFrame(()=>{raf=0;draw();});
+    ctx.fillStyle = `rgba(255,255,255,${opacity})`;
+
+    ctx.fillText(
+      p.bit,
+      x + dx,
+      y + dy
+    );
   }
-  function move(e){
-    const r=canvas.getBoundingClientRect();
-    pointer.x=e.clientX-r.left;pointer.y=e.clientY-r.top;
-    pointer.active=true;scheduleDraw();
+}
+
+function updatePointer(e) {
+
+  const rect = canvas.getBoundingClientRect();
+
+  mouse.x = e.clientX - rect.left;
+  mouse.y = e.clientY - rect.top;
+
+  mouse.active = true;
+
+  draw();
+}
+
+function resetPointer() {
+  mouse.active = false;
+  draw();
+}
+
+canvas.addEventListener("pointermove", updatePointer);
+canvas.addEventListener("pointerdown", updatePointer);
+canvas.addEventListener("pointerup", resetPointer);
+canvas.addEventListener("pointerleave", resetPointer);
+
+img.onload = createPortrait;
+
+img.onerror = () => {
+  console.error("Portrait image not found!");
+};
+
+window.addEventListener("resize", () => {
+  if (img.complete && img.naturalWidth) {
+    createPortrait();
   }
-  function leave(){pointer.active=false;scheduleDraw();}
-  canvas.addEventListener('pointermove',move);
-  canvas.addEventListener('pointerdown',move);
-  canvas.addEventListener('pointerleave',leave);
-  canvas.addEventListener('pointerup',leave);
-  photo.onload=build;
-  window.addEventListener('resize',()=>{if(photo.complete&&photo.naturalWidth)build();});
-})();
+});
+
 </script>
+
 </body>
 </html>
