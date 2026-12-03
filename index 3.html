@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Happy Birthday Tushe</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:#000;color:#fff}
+  body{font-family:Georgia,serif}
+  main{
+    min-height:100svh;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+    padding:22px 12px 28px;background:#000;
+  }
+  .portrait{
+    width:min(96vw,560px);padding:5px;
+    border:1px solid #303030;background:#050505;
+    box-shadow:0 0 35px #ffffff12;
+  }
+  canvas{display:block;width:100%;height:auto;background:#000;touch-action:pan-y}
+  h1{
+    margin:20px 0 0;text-align:center;color:#fff;
+    font-size:clamp(27px,7vw,43px);font-weight:400;
+    letter-spacing:-.035em;line-height:1.15;
+  }
+  @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div class="portrait">
+    <canvas id="art" aria-label="Full photograph rendered as black and white binary digits"></canvas>
+  </div>
+  <h1>Happy Birthday Tushe ♥</h1>
+</main>
+<script>
+(() => {
+  const canvas = document.getElementById('art');
+  const ctx = canvas.getContext('2d', {alpha:false});
+  const photo = new Image();
+  photo.src = './IMG_5365.jpeg';
+
+  const pointer = {x:-1000,y:-1000,active:false};
+  let points = [];
+  let cssW=0,cssH=0,cols=0,rows=0,cellW=0,cellH=0,dpr=1,raf=0;
+
+  function build(){
+    const maxWidth = Math.min(550, window.innerWidth - 34);
+    cssW = Math.max(260,maxWidth);
+    cssH = cssW * photo.naturalHeight / photo.naturalWidth;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(cssW*dpr);
+    canvas.height = Math.round(cssH*dpr);
+    canvas.style.width = cssW+'px';
+    canvas.style.height = cssH+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+
+    // Small, tightly packed cells create the dense reference-style portrait.
+    cols = Math.max(90,Math.floor(cssW/3.5));
+    cellW = cssW/cols;
+    cellH = cellW*1.12;
+    rows = Math.ceil(cssH/cellH);
+
+    const sample = document.createElement('canvas');
+    sample.width=cols; sample.height=rows;
+    const sctx=sample.getContext('2d',{willReadFrequently:true});
+    sctx.fillStyle='#000';sctx.fillRect(0,0,cols,rows);
+
+    // Fit the entire photo: sky, sea, waves and Tushe all remain visible.
+    const scale=Math.min(cols/photo.naturalWidth,rows/photo.naturalHeight);
+    const w=photo.naturalWidth*scale, h=photo.naturalHeight*scale;
+    sctx.drawImage(photo,(cols-w)/2,(rows-h)/2,w,h);
+    const data=sctx.getImageData(0,0,cols,rows).data;
+
+    points=[];
+    for(let y=0;y<rows;y++){
+      for(let x=0;x<cols;x++){
+        const i=(y*cols+x)*4;
+        const lum=(.2126*data[i]+.7152*data[i+1]+.0722*data[i+2])/255;
+        // Strong contrast keeps the subject readable while preserving the scenery.
+        const contrast=Math.max(0,Math.min(1,(lum-.10)/.78));
+        const tone=Math.pow(contrast,.82);
+        const bit=((x*13+y*7+Math.floor(lum*19))%5===0)?'0':'1';
+        points.push({x,y,bit,tone});
+      }
+    }
+    draw();
+  }
+
+  function draw(){
+    ctx.fillStyle='#000';ctx.fillRect(0,0,cssW,cssH);
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font=`${Math.max(3.2,cellW*1.04)}px monospace`;
+    for(const p of points){
+      const baseX=(p.x+.5)*cellW, baseY=(p.y+.5)*cellH;
+      let dx=0,dy=0,boost=0;
+      if(pointer.active){
+        const vx=baseX-pointer.x,vy=baseY-pointer.y;
+        const dist=Math.hypot(vx,vy),radius=78;
+        if(dist<radius){
+          const f=1-dist/radius;
+          const angle=Math.atan2(vy,vx);
+          dx=Math.cos(angle)*f*19;
+          dy=Math.sin(angle)*f*19;
+          boost=f;
+        }
+      }
+      const alpha=Math.min(1,.10+p.tone*.88+boost*.35);
+      ctx.fillStyle=`rgba(255,255,255,${alpha})`;
+      ctx.fillText(p.bit,baseX+dx,baseY+dy);
+    }
+  }
+
+  function scheduleDraw(){
+    if(!raf) raf=requestAnimationFrame(()=>{raf=0;draw();});
+  }
+  function move(e){
+    const r=canvas.getBoundingClientRect();
+    pointer.x=e.clientX-r.left;pointer.y=e.clientY-r.top;
+    pointer.active=true;scheduleDraw();
+  }
+  function leave(){pointer.active=false;scheduleDraw();}
+  canvas.addEventListener('pointermove',move);
+  canvas.addEventListener('pointerdown',move);
+  canvas.addEventListener('pointerleave',leave);
+  canvas.addEventListener('pointerup',leave);
+  photo.onload=build;
+  window.addEventListener('resize',()=>{if(photo.complete&&photo.naturalWidth)build();});
+})();
+</script>
+</body>
+</html>
