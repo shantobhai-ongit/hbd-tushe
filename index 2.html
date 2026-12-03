@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090d">
+  <title>Happy Birthday Tushe</title>
+  <style>
+    * { box-sizing:border-box }
+    html,body { margin:0; min-height:100%; background:#08090d; color:#fff; }
+    body { font-family:Georgia,serif; }
+    .page {
+      min-height:100svh; display:flex; flex-direction:column;
+      align-items:center; justify-content:center; padding:22px 14px;
+      background:radial-gradient(ellipse at 50% 40%,#24202a 0%,#101116 48%,#08090d 85%);
+    }
+    .frame {
+      width:min(92vw,430px); padding:7px; border:1px solid #ffffff25;
+      border-radius:4px; background:#ffffff08;
+      box-shadow:0 20px 75px #000b,0 0 42px #e9a7c51a;
+    }
+    canvas { display:block; width:100%; height:auto; background:#050609; touch-action:pan-y; }
+    h1 {
+      margin:23px 0 0; text-align:center; color:#ffffff;
+      font-size:clamp(29px,7.5vw,43px); line-height:1.15;
+      font-weight:normal; letter-spacing:-.035em;
+    }
+    .heart { display:inline-block; color:#ffffff; animation:beat 1.5s infinite; }
+    @keyframes beat { 50% { transform:scale(1.2); } }
+    @media (prefers-reduced-motion:reduce) { *,*:before,*:after { animation:none!important; } }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="frame">
+      <canvas id="portrait" aria-label="Portrait made from binary digits"></canvas>
+    </div>
+    <h1>Happy Birthday Tushe <span class="heart">♥</span></h1>
+  </main>
+  <script>
+    const canvas = document.getElementById('portrait');
+    const ctx = canvas.getContext('2d', { alpha:false });
+    const image = new Image();
+    image.src = './IMG_4824.jpeg';
+    const pointer = { x:-9999, y:-9999, active:false };
+    let cells = [], cellW = 7, cellH = 8, cols = 0, rows = 0;
+    let cssW = 0, cssH = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function setup() {
+      const width = Math.min(410, Math.max(280, canvas.parentElement.clientWidth - 14));
+      const ratio = image.naturalHeight / image.naturalWidth;
+      cssW = width; cssH = width * ratio;
+      canvas.width = Math.round(cssW*dpr); canvas.height = Math.round(cssH*dpr);
+      canvas.style.width = cssW+'px'; canvas.style.height = cssH+'px';
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      cellW = cssW / Math.max(39, Math.floor(cssW/7));
+      cellH = cellW * 1.08;
+      cols = Math.floor(cssW/cellW); rows = Math.floor(cssH/cellH);
+      const off = document.createElement('canvas'); off.width=cols; off.height=rows;
+      const ox = off.getContext('2d', {willReadFrequently:true});
+      ox.fillStyle='#050609'; ox.fillRect(0,0,cols,rows);
+      const scale = Math.min(cols/image.naturalWidth, rows/image.naturalHeight);
+      const w=image.naturalWidth*scale, h=image.naturalHeight*scale;
+      ox.drawImage(image,(cols-w)/2,(rows-h)/2,w,h);
+      const pixels = ox.getImageData(0,0,cols,rows).data;
+      cells=[];
+      for(let y=0;y<rows;y++) for(let x=0;x<cols;x++) {
+        const i=(y*cols+x)*4;
+        const lum=.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2];
+        const brightness=lum*pixels[i+3]/255;
+        if(brightness>22) cells.push({x,y,bit:brightness>128?'1':'0',b:brightness});
+      }
+      draw();
+    }
+    function draw() {
+      ctx.fillStyle='#050609'; ctx.fillRect(0,0,cssW,cssH);
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.font=`${Math.max(6,cellW*.88)}px monospace`;
+      for(const p of cells) {
+        const x=(p.x+.5)*cellW, y=(p.y+.5)*cellH;
+        let dx=0,dy=0,glow=0;
+        if(pointer.active) {
+          const px=pointer.x-x, py=pointer.y-y, dist=Math.hypot(px,py), radius=72;
+          if(dist<radius) {
+            const force=1-dist/radius, angle=Math.atan2(py,px);
+            dx=-Math.cos(angle)*force*17; dy=-Math.sin(angle)*force*17; glow=force;
+          }
+        }
+        const alpha=Math.min(.98,.28+p.b/330+glow*.55);
+        ctx.fillStyle=`rgba(${glow>.05?255:210},${glow>.05?190:220},${glow>.05?220:238},${alpha})`;
+        ctx.shadowColor=glow>.08?'#ffffff':'transparent';
+        ctx.shadowBlur=glow>.08?glow*9:0;
+        ctx.fillText(p.bit,x+dx,y+dy);
+      }
+      ctx.shadowBlur=0;
+    }
+    function move(e) {
+      const rect=canvas.getBoundingClientRect();
+      pointer.x=e.clientX-rect.left; pointer.y=e.clientY-rect.top;
+      pointer.active=true; draw();
+    }
+    function leave(){pointer.active=false;draw();}
+    canvas.addEventListener('pointermove',move);
+    canvas.addEventListener('pointerleave',leave);
+    canvas.addEventListener('pointerdown',move);
+    image.onload=setup;
+    window.addEventListener('resize',()=>{ if(image.complete && image.naturalWidth) setup(); });
+  </script>
+</body>
+</html>
